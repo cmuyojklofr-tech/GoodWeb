@@ -2396,3 +2396,26 @@
   - attribution note: N/A
 - Known Limitations touched: LIM-004（WebView2 runtime 需求）
 - Rollback: 回退上述 project/docs/workflow 檔案，恢復原 project reference 關係與忽略規則。
+
+### [2026-03-11 01:33 UTC+8] Entry 87 - GitHub Actions publish restore 修正
+- Scope: 修正 `publish-win-x64` workflow 在 GitHub Actions 上的 publish 失敗。
+- Why: `Restore` 未針對 `win-x64` 產生資產，但 `Publish app` 使用 `--no-restore`，導致 `NETSDK1047`。
+- Deliverables:
+  - `.github/workflows/publish-win-x64.yml`
+  - `docs/PROGRESS.md`
+- Commands:
+  - `gh run view 22915452825 --repo cmuyojklofr-tech/GoodWeb --log-failed`
+  - `git push origin main`
+- Build/Test Result:
+  - Root cause: `project.assets.json` 缺少 `net8.0-windows/win-x64` target
+  - Fix: 移除 publish 階段的 `--no-restore`，讓 publish 針對 RID 自行 restore
+- Manual Verification Steps:
+  1. Push 修正到 `main`。
+  2. 觀察新的 `publish-win-x64` run。
+  3. 確認 `Publish app` 與 `Upload artifact` 均成功。
+- Monitoring Summary:
+  - sampled pid: N/A（CI 修正）
+  - memory/cpu snapshot: N/A
+  - attribution note: N/A
+- Known Limitations touched: 無新增
+- Rollback: 將 workflow 還原到前一版，重新檢查 restore/publish 分工。
