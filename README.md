@@ -2,6 +2,8 @@
 
 GoodWeb is a native WPF desktop workbench for opening and managing multiple real websites with WebView2. It focuses on site lifecycle control, recovery, local diagnostics, and privacy-safe logging.
 
+This repository also includes a Linux-oriented companion app at `src/LinuxApp`. Because WPF + WebView2 are Windows-only, the Linux app currently manages saved sites and opens them in the system browser instead of embedding the page inside the app.
+
 ## Highlights
 
 - Native WPF shell, no HTML wrapper UI
@@ -15,6 +17,12 @@ GoodWeb is a native WPF desktop workbench for opening and managing multiple real
 - Windows 10/11
 - .NET 8 SDK for development
 - Microsoft Edge WebView2 Runtime on the target machine
+
+## Linux Requirements
+
+- Linux desktop with `xdg-open`
+- .NET 8 SDK for development
+- .NET 8 runtime for execution if you publish framework-dependent output
 
 ## Build
 
@@ -38,6 +46,44 @@ dotnet publish src/App/GoodWeb.App.csproj \
 ```
 
 The main executable will be generated at `publish/win-x64/GoodWeb.App.exe`.
+
+## Linux Version
+
+Build the Linux companion app with:
+
+```bash
+dotnet build src/LinuxApp/GoodWeb.Linux.csproj -c Release
+```
+
+Run it with:
+
+```bash
+dotnet run --project src/LinuxApp/GoodWeb.Linux.csproj -c Release
+```
+
+Publish the Linux build with:
+
+```bash
+dotnet publish src/LinuxApp/GoodWeb.Linux.csproj \
+  -c Release \
+  -r linux-x64 \
+  --self-contained false \
+  -o publish/linux-x64
+```
+
+Or use:
+
+```bash
+./scripts/publish-linux-x64.sh
+```
+
+The Linux entrypoint will be generated under `publish/linux-x64/GoodWeb.Linux`.
+
+Current Linux behavior differences:
+
+- Sites open in the system default browser instead of an embedded tab view
+- Lifecycle states are still tracked through the shared Core state machine
+- Process/resource diagnostics from the Windows WebView2 host are not available yet
 
 ## GitHub Actions
 

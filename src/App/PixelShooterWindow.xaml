@@ -7,7 +7,7 @@
         MinWidth="980"
         MinHeight="640"
         WindowStartupLocation="CenterOwner"
-        Background="#090F1B"
+        Background="#09080B"
         Foreground="White"
         KeyDown="Window_KeyDown"
         MouseMove="Window_MouseMove"
@@ -16,18 +16,18 @@
         MouseLeftButtonUp="Window_MouseLeftButtonUp"
         MouseRightButtonDown="Window_MouseRightButtonDown">
     <Grid>
-        <Canvas x:Name="ArenaCanvas" Background="#0C1324" />
+        <Canvas x:Name="ArenaCanvas" Background="#0B090D" />
 
         <Border HorizontalAlignment="Left"
                 VerticalAlignment="Top"
                 Margin="10"
                 Padding="10,7"
-                BorderBrush="#3B5B84"
+                BorderBrush="#6A3540"
                 BorderThickness="1"
-                Background="#172740">
+                Background="#161116">
             <StackPanel>
-                <TextBlock Text="3D 像素射擊模式" FontWeight="SemiBold" />
-                <TextBlock x:Name="HintTextBlock" Margin="0,4,0,0" Foreground="#B8D5FF" />
+                <TextBlock Text="射擊模式" FontWeight="SemiBold" />
+                <TextBlock x:Name="HintTextBlock" Margin="0,4,0,0" Foreground="#E0BAC3" />
             </StackPanel>
         </Border>
 
@@ -35,37 +35,37 @@
                 VerticalAlignment="Bottom"
                 Margin="0,0,14,14"
                 Padding="10"
-                BorderBrush="#3B5B84"
+                BorderBrush="#6A3540"
                 BorderThickness="1"
-                Background="#14253D">
+                Background="#151015">
             <StackPanel>
                 <TextBlock Text="子彈模式" FontWeight="SemiBold" Margin="0,0,0,6" />
-                <TextBlock Text="滾輪可上下切換" Foreground="#9FC5FF" Margin="0,0,0,6" />
+                <TextBlock Text="滾輪可上下切換" Foreground="#D7B6BF" Margin="0,0,0,6" />
                 <RadioButton x:Name="ModeFreezeRadio"
                              Content="凍結子彈（命中→凍結）"
                              IsChecked="True"
-                             Foreground="#9FD0FF"
+                             Foreground="#B7DCFF"
                              Margin="0,0,0,4" />
                 <RadioButton x:Name="ModeLowMemRadio"
                              Content="省記憶體子彈（命中→LowMem）"
-                             Foreground="#F1E59A"
+                             Foreground="#FFD166"
                              Margin="0,0,0,4" />
                 <RadioButton x:Name="ModeActiveRadio"
                              Content="啟用子彈（命中→Active）"
-                             Foreground="#7DE8A9" />
+                             Foreground="#8DFF8A" />
             </StackPanel>
         </Border>
 
         <Grid x:Name="PauseOverlay"
               Visibility="Collapsed"
-              Background="#99071221"
+              Background="#B0151118"
               Panel.ZIndex="500">
             <Border Width="340"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Padding="16"
-                    Background="#102640"
-                    BorderBrush="#4A79AE"
+                    Background="#171217"
+                    BorderBrush="#6A3540"
                     BorderThickness="1">
                 <StackPanel>
                     <TextBlock Text="射擊設定"
@@ -74,14 +74,14 @@
                                Foreground="White" />
                     <TextBlock Text="按 ESC 可繼續，或使用下方按鈕。"
                                Margin="0,8,0,12"
-                               Foreground="#C8DCF9" />
+                               Foreground="#E1C5CD" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="繼續"
                                 Margin="0,0,8,0"
                                 Click="ResumeCombatButton_Click" />
                         <Button Content="退出射擊模式"
-                                Background="#6C2431"
-                                BorderBrush="#A54253"
+                                Background="#7C1829"
+                                BorderBrush="#D14D63"
                                 Click="ExitShooterButton_Click" />
                     </StackPanel>
                 </StackPanel>

@@ -285,7 +285,11 @@ public partial class PixelShooterWindow : Window
         {
             Width = w,
             Height = horizon,
-            Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#101B33")),
+            Fill = new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString("#120A10"),
+                (Color)ColorConverter.ConvertFromString("#2A111B"),
+                new Point(0.5, 0),
+                new Point(0.5, 1)),
         };
         Canvas.SetLeft(sky, 0);
         Canvas.SetTop(sky, 0);
@@ -295,7 +299,11 @@ public partial class PixelShooterWindow : Window
         {
             Width = w,
             Height = h - horizon,
-            Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B1322")),
+            Fill = new LinearGradientBrush(
+                (Color)ColorConverter.ConvertFromString("#090A0D"),
+                (Color)ColorConverter.ConvertFromString("#140C10"),
+                new Point(0.5, 0),
+                new Point(0.5, 1)),
         };
         Canvas.SetLeft(floor, 0);
         Canvas.SetTop(floor, horizon);
@@ -311,7 +319,7 @@ public partial class PixelShooterWindow : Window
                 Y1 = y,
                 Y2 = y,
                 StrokeThickness = 1,
-                Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1A2A43")),
+                Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#332028")),
             };
             ArenaCanvas.Children.Add(line);
         }
@@ -463,12 +471,24 @@ public partial class PixelShooterWindow : Window
 
     private void DrawCrosshair()
     {
+        var halo = new Ellipse
+        {
+            Width = 12,
+            Height = 12,
+            Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#33FF5B6E")),
+            Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66FFD6DE")),
+            StrokeThickness = 0.8,
+        };
+        Canvas.SetLeft(halo, _crosshairCenter.X - 6);
+        Canvas.SetTop(halo, _crosshairCenter.Y - 6);
+        ArenaCanvas.Children.Add(halo);
+
         var dot = new Ellipse
         {
             Width = 4,
             Height = 4,
             Fill = Brushes.White,
-            Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7CD5FF")),
+            Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF5B6E")),
             StrokeThickness = 1,
         };
 
@@ -486,11 +506,11 @@ public partial class PixelShooterWindow : Window
             return;
         }
 
-        var u = 4.4;
-        var spriteW = 168 * u;
-        var spriteH = 104 * u;
-        var ox = Math.Max(0, w - spriteW - 8);
-        var oy = Math.Max(0, h - spriteH + 22);
+        var u = 4.2;
+        var spriteW = 186 * u;
+        var spriteH = 118 * u;
+        var ox = Math.Max(0, w - spriteW - 18);
+        var oy = Math.Max(0, h - spriteH + 18);
 
         void Block(int x, int y, int bw, int bh, string color, string? stroke = null, double opacity = 1.0)
         {
@@ -508,52 +528,97 @@ public partial class PixelShooterWindow : Window
             ArenaCanvas.Children.Add(rect);
         }
 
-        Block(124, 30, 40, 18, "#7A5135", "#B88762");
-        Block(116, 33, 10, 12, "#69442B");
-        Block(132, 27, 24, 3, "#9D6E4A");
-        Block(138, 48, 18, 4, "#583721");
+        // soft silhouette shadow to anchor the weapon instead of floating sprite blocks
+        Block(14, 44, 146, 10, "#110D11", null, 0.58);
+        Block(58, 54, 58, 14, "#110D11", null, 0.48);
+        Block(108, 72, 24, 18, "#110D11", null, 0.42);
 
-        Block(82, 29, 38, 18, "#2A3749", "#7FA6D0");
-        Block(80, 25, 38, 4, "#425A75");
-        Block(87, 31, 12, 2, "#90AFD3", null, 0.65);
-        Block(114, 34, 6, 6, "#141C27");
+        // stock
+        Block(132, 26, 34, 18, "#7B5644", "#D4B198");
+        Block(126, 30, 10, 12, "#6A4838");
+        Block(140, 22, 20, 4, "#AB8167");
+        Block(144, 44, 14, 5, "#56392C");
 
-        Block(103, 47, 8, 16, "#1A2331");
-        Block(107, 62, 9, 11, "#24374C");
-        Block(98, 45, 8, 3, "#2D3D52");
+        // receiver
+        Block(86, 25, 40, 19, "#2A303B", "#A4B6C8");
+        Block(84, 22, 42, 4, "#435062");
+        Block(92, 27, 13, 2, "#C5D4E3", null, 0.55);
+        Block(118, 30, 6, 7, "#171C23");
 
-        Block(83, 49, 12, 6, "#1A2433");
-        Block(78, 55, 12, 7, "#1E2D40");
-        Block(73, 62, 11, 7, "#26374B");
-        Block(69, 69, 10, 7, "#2E4258");
-        Block(66, 76, 8, 7, "#35506A");
+        // rear sight + upper body
+        Block(77, 24, 9, 4, "#566274");
+        Block(76, 28, 12, 3, "#2C3644");
 
-        Block(56, 31, 24, 12, "#8C5E3B", "#BE8D68");
-        Block(56, 27, 24, 4, "#A57550");
-        Block(42, 32, 14, 9, "#3B5067");
-        Block(28, 33, 14, 7, "#364A5F");
-        Block(15, 34, 13, 5, "#2E4155");
+        // pistol grip
+        Block(108, 43, 8, 16, "#1B2028");
+        Block(112, 58, 10, 14, "#243241");
+        Block(103, 42, 7, 3, "#37414E");
 
-        Block(12, 30, 3, 9, "#1F2B37");
-        Block(9, 34, 3, 3, "#A7C3DF");
+        // magazine curve
+        Block(84, 44, 12, 6, "#1B222C");
+        Block(80, 50, 12, 7, "#232E3B");
+        Block(75, 57, 11, 7, "#293847");
+        Block(71, 64, 10, 8, "#314253");
+        Block(68, 72, 8, 8, "#39506A");
 
-        Block(112, 67, 24, 15, "#9A7156", "#C69D82");
-        Block(58, 66, 20, 12, "#946B51", "#BE987C");
+        // handguard + gas tube
+        Block(56, 28, 22, 12, "#8C603F", "#DBB08A");
+        Block(56, 24, 24, 4, "#B1825B");
+        Block(48, 29, 8, 9, "#516170");
+        Block(40, 30, 8, 8, "#3E4F61");
+
+        // barrel + muzzle brake
+        Block(18, 30, 22, 5, "#34414F");
+        Block(12, 31, 7, 4, "#27313B");
+        Block(8, 28, 4, 10, "#1B232B");
+        Block(5, 31, 3, 5, "#C9D7E5");
+
+        // foregrip / under rail detail
+        Block(48, 38, 20, 3, "#5C412F");
+        Block(55, 41, 8, 8, "#734F39", "#C18D67");
+
+        // trigger guard and body detail
+        Block(98, 58, 12, 8, "#10151B");
+        Block(99, 59, 10, 6, "#0E1419", "#506074", 0.9);
+
+        // shoulder and fore wood accents
+        Block(116, 66, 24, 16, "#9C7359", "#D2AB92");
+        Block(58, 63, 22, 12, "#946B52", "#C69B7E");
+        Block(61, 66, 7, 6, "#6B4937");
+        Block(122, 71, 8, 7, "#7E5944");
 
         if (_muzzleFlash > 0.04)
         {
-            var mx = ox + (9 * u);
-            var my = oy + (35 * u);
-            var r = (16 * u) * Math.Clamp(_muzzleFlash, 0.2, 1.0);
-            var flash = new Ellipse
+            var mx = ox + (6 * u);
+            var my = oy + (33 * u);
+            var r = (18 * u) * Math.Clamp(_muzzleFlash, 0.2, 1.0);
+            var outer = new Ellipse
             {
                 Width = r,
                 Height = r,
-                Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFE08A")),
-                Opacity = Math.Clamp(_muzzleFlash, 0.0, 0.85),
+                Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66FF9B5E")),
+                Opacity = Math.Clamp(_muzzleFlash, 0.0, 0.78),
             };
-            Canvas.SetLeft(flash, mx - (r * 0.45));
-            Canvas.SetTop(flash, my - (r * 0.35));
+            Canvas.SetLeft(outer, mx - (r * 0.55));
+            Canvas.SetTop(outer, my - (r * 0.38));
+            ArenaCanvas.Children.Add(outer);
+
+            var flash = new Polygon
+            {
+                Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFE08A")),
+                Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFF7D6")),
+                StrokeThickness = 0.5,
+                Opacity = Math.Clamp(_muzzleFlash, 0.0, 0.95),
+                Points = new PointCollection
+                {
+                    new(mx - (4 * u), my),
+                    new(mx + (4 * u), my - (5 * u)),
+                    new(mx + (12 * u), my - (1 * u)),
+                    new(mx + (6 * u), my + (2 * u)),
+                    new(mx + (12 * u), my + (5 * u)),
+                    new(mx + (3 * u), my + (4 * u)),
+                },
+            };
             ArenaCanvas.Children.Add(flash);
         }
     }

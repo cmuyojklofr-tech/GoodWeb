@@ -1,0 +1,247 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:GoodWeb.Linux.ViewModels"
+        x:Class="GoodWeb.Linux.MainWindow"
+        Width="1420"
+        Height="900"
+        MinWidth="1100"
+        MinHeight="760"
+        Title="GoodWeb Linux"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        Background="#050505"
+        mc:Ignorable="d">
+  <Design.DataContext>
+    <vm:MainWindowViewModel />
+  </Design.DataContext>
+
+  <Border Margin="18"
+          Background="#070707"
+          BorderBrush="#D90429"
+          BorderThickness="2">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="0">
+      <Border Grid.Row="0"
+              Background="#0C0505"
+              BorderBrush="#D90429"
+              BorderThickness="0,0,0,1"
+              Padding="14,10">
+        <Grid ColumnDefinitions="180,*,Auto" ColumnSpacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Border Width="26" Height="26" Background="#D90429">
+              <TextBlock HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         FontWeight="Black"
+                         Foreground="#050505"
+                         Text="G" />
+            </Border>
+            <TextBlock VerticalAlignment="Center"
+                       FontSize="22"
+                       FontWeight="Black"
+                       Foreground="#FFF0F0"
+                       Text="GoodWeb Linux" />
+          </StackPanel>
+
+          <ListBox Grid.Column="1"
+                   Name="SitesListBox"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   ItemsSource="{Binding Sites}"
+                   SelectedItem="{Binding SelectedSite}">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:LinuxSiteViewModel">
+                <Border Margin="0,0,8,0"
+                        Padding="12,8"
+                        Background="#120203"
+                        BorderBrush="#FF1E39"
+                        BorderThickness="1.5,1.5,1.5,0">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Border Width="8"
+                            Height="8"
+                            CornerRadius="4"
+                            Background="#78FF51"
+                            VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding DisplayName}"
+                                 Foreground="#FFF0F0"
+                                 FontWeight="Bold"
+                                 TextTrimming="CharacterEllipsis"
+                                 MaxWidth="180" />
+                      <TextBlock Text="{Binding Host}"
+                                 Foreground="#8F8484"
+                                 FontSize="11"
+                                 TextTrimming="CharacterEllipsis"
+                                 MaxWidth="180" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2"
+                               VerticalAlignment="Center"
+                               Foreground="#78FF51"
+                               FontSize="11"
+                               Text="{Binding StateDisplay}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Border Grid.Column="2"
+                  Padding="12,6"
+                  Background="#050505"
+                  BorderBrush="#78FF51"
+                  BorderThickness="1.5"
+                  VerticalAlignment="Center">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="#78FF51" />
+          </Border>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1"
+              Background="#0A0A0A"
+              BorderBrush="#D90429"
+              BorderThickness="0,0,0,2"
+              Padding="14">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+          <Grid ColumnDefinitions="Auto,Auto,*,180,130,Auto" ColumnSpacing="10">
+            <Button Classes="ghost" Width="40" Content="◀" />
+            <Button Grid.Column="1" Classes="ghost" Width="40" Content="▶" />
+            <TextBox Grid.Column="2"
+                     Watermark="URL OR SEARCH TERM"
+                     Text="{Binding DraftUrl}" />
+            <TextBox Grid.Column="3"
+                     Watermark="DISPLAY NAME"
+                     Text="{Binding DraftName}" />
+            <TextBox Grid.Column="4"
+                     Watermark="WORKSPACE"
+                     Text="{Binding DraftWorkspace}" />
+            <Button Grid.Column="5"
+                    Classes="brand"
+                    Content="ADD SITE"
+                    Click="AddSiteButton_Click" />
+          </Grid>
+
+          <WrapPanel Grid.Row="1" Orientation="Horizontal">
+            <Button Classes="brand" Margin="0,0,10,0" Content="OPEN IN BROWSER" Click="OpenSelectedButton_Click" />
+            <Button Classes="ghost" Margin="0,0,10,0" Content="MARK ACTIVE" Click="MarkActiveButton_Click" />
+            <Button Classes="ghost" Margin="0,0,10,0" Content="LOW MEMORY" Click="LowMemoryButton_Click" />
+            <Button Classes="ghost" Margin="0,0,10,0" Content="SUSPEND" Click="SuspendButton_Click" />
+            <Button Classes="ghost" Margin="0,0,10,0" Content="UNPLUG" Click="UnplugButton_Click" />
+            <Button Classes="ghost" Content="REMOVE SITE" Click="RemoveSiteButton_Click" />
+          </WrapPanel>
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="2"
+              Margin="14"
+              Background="#090909"
+              BorderBrush="#D90429"
+              BorderThickness="2">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Background="#120203"
+                  BorderBrush="#FF1E39"
+                  BorderThickness="0,0,0,1"
+                  Padding="16,12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+              <StackPanel>
+                <TextBlock Text="{Binding SelectedSite.DisplayName, FallbackValue=NO SITE SELECTED}"
+                           FontSize="22"
+                           FontWeight="Black"
+                           Foreground="#FFF0F0" />
+                <TextBlock Margin="0,6,0,0"
+                           Text="{Binding SelectedSite.Url}"
+                           Foreground="#FCE9E9"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Border Grid.Column="1"
+                      Padding="10,6"
+                      Background="#050505"
+                      BorderBrush="#78FF51"
+                      BorderThickness="1"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding SelectedSite.StateDisplay, FallbackValue=IDLE}"
+                           Foreground="#78FF51"
+                           FontWeight="Bold" />
+              </Border>
+
+              <TextBlock Grid.Column="2"
+                         VerticalAlignment="Center"
+                         Foreground="#FFB703"
+                         Text="{Binding SelectedSite.WorkspaceId, StringFormat=WORKSPACE // {0}, FallbackValue=WORKSPACE // -}" />
+            </Grid>
+          </Border>
+
+          <Grid Grid.Row="1" Margin="18" ColumnDefinitions="*,260" ColumnSpacing="18">
+            <Border Background="#120203"
+                    BorderBrush="#FF1E39"
+                    BorderThickness="1.5">
+              <Grid>
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="12">
+                  <TextBlock HorizontalAlignment="Center"
+                             FontSize="32"
+                             FontWeight="Black"
+                             Foreground="#FF1E39"
+                             Text="BROWSER VIEW" />
+                  <TextBlock HorizontalAlignment="Center"
+                             Foreground="#FFB703"
+                             Text="Linux 版維持 GoodWeb 的瀏覽器工作台 UI" />
+                  <TextBlock HorizontalAlignment="Center"
+                             Foreground="#B6A9A9"
+                             Text="實際頁面由系統預設瀏覽器承載" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="1" Spacing="14">
+              <Border Background="#050505"
+                      BorderBrush="#78FF51"
+                      BorderThickness="1.5"
+                      Padding="14">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="SITE INFO"
+                             FontWeight="Bold"
+                             Foreground="#78FF51" />
+                  <TextBlock Text="{Binding SelectedSite.Host, StringFormat=HOST // {0}, FallbackValue=HOST // -}"
+                             Foreground="#FCE9E9" />
+                  <TextBlock Text="{Binding SelectedSite.LastOpenedDisplay, StringFormat=LAST OPEN // {0}, FallbackValue=LAST OPEN // -}"
+                             Foreground="#B6A9A9" />
+                </StackPanel>
+              </Border>
+
+              <Border Background="#120203"
+                      BorderBrush="#FFB703"
+                      BorderThickness="1.5"
+                      Padding="14">
+                <StackPanel Spacing="8">
+                  <TextBlock Text="TRACE / LAST NOTE"
+                             FontWeight="Bold"
+                             Foreground="#FFB703" />
+                  <TextBlock Text="{Binding SelectedSite.LastError, FallbackValue=NO NOTE}"
+                             Foreground="#F4C898"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+
+          <Border Grid.Row="2"
+                  Background="#050505"
+                  BorderBrush="#78FF51"
+                  BorderThickness="0,1.5,0,0"
+                  Padding="14,10">
+            <TextBlock Text="LINUX MODE // 保留原本 GoodWeb 的瀏覽器 UI 結構，僅把真正的網頁渲染交給系統瀏覽器"
+                       Foreground="#78FF51" />
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

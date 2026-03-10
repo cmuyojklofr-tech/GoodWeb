@@ -2419,3 +2419,32 @@
   - attribution note: N/A
 - Known Limitations touched: 無新增
 - Rollback: 將 workflow 還原到前一版，重新檢查 restore/publish 分工。
+
+### [2026-03-11 02:05 UTC+8] Entry 88 - Linux 桌面殼移植
+- Scope: 新增 `src/LinuxApp` Avalonia 專案，讓 GoodWeb 在 Linux 上具備可執行版本。
+- Why: 現有 WPF + WebView2 方案是 Windows-only，需要一個可在 Linux 編譯/發佈的版本承接站點管理工作流。
+- Deliverables:
+  - `src/LinuxApp/*`
+  - `scripts/publish-linux-x64.sh`
+  - `GoodWeb.Workbench.sln`
+  - `README.md`
+  - `docs/ARCHITECTURE.md`
+  - `docs/DEPENDENCIES.md`
+  - `docs/PROGRESS.md`
+- Commands:
+  - `dotnet build src/LinuxApp/GoodWeb.Linux.csproj`
+  - `dotnet publish src/LinuxApp/GoodWeb.Linux.csproj -c Release -r linux-x64 --self-contained false -o publish/linux-x64`
+- Build/Test Result:
+  - Linux build: success
+  - Linux publish: success
+  - Note: Linux 版目前用系統瀏覽器開站，不含內嵌 WebView 與 Windows 平台診斷
+- Manual Verification Steps:
+  1. 在 Linux 桌面環境執行 `dotnet run --project src/LinuxApp/GoodWeb.Linux.csproj -c Release`。
+  2. 新增一個網址並點 `Open in Browser`，確認 `xdg-open` 會啟動系統瀏覽器。
+  3. 切換 `Active / Low Memory / Suspend / Unplug`，確認狀態與 `settings.json` 能持久化。
+- Monitoring Summary:
+  - sampled pid: N/A（Linux 版目前不追蹤外部瀏覽器進程）
+  - memory/cpu snapshot: N/A
+  - attribution note: Linux shell 僅維護 GoodWeb 自己的狀態
+- Known Limitations touched: LIM-010
+- Rollback: 回退 `src/LinuxApp`、腳本與文件更新，並將 solution 移除該專案。

@@ -1,0 +1,68 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GoodWeb.Linux.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+
+    <Style Selector="Window">
+      <Setter Property="Background" Value="#050505" />
+      <Setter Property="Foreground" Value="#F6F1EB" />
+      <Setter Property="FontFamily" Value="Consolas, Menlo, Monaco, monospace" />
+    </Style>
+
+    <Style Selector="TextBox">
+      <Setter Property="Background" Value="#110707" />
+      <Setter Property="BorderBrush" Value="#D90429" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="Foreground" Value="#FFF0F0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="CaretBrush" Value="#78FF51" />
+    </Style>
+
+    <Style Selector="TextBox:focus">
+      <Setter Property="BorderBrush" Value="#78FF51" />
+    </Style>
+
+    <Style Selector="Button">
+      <Setter Property="Background" Value="#140808" />
+      <Setter Property="Foreground" Value="#FFECEC" />
+      <Setter Property="BorderBrush" Value="#D90429" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+
+    <Style Selector="Button.brand">
+      <Setter Property="Background" Value="#D90429" />
+      <Setter Property="Foreground" Value="#050505" />
+      <Setter Property="BorderBrush" Value="#FF4D6D" />
+    </Style>
+
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="#090909" />
+      <Setter Property="Foreground" Value="#FF4D57" />
+      <Setter Property="BorderBrush" Value="#FF2A3D" />
+    </Style>
+
+    <Style Selector="ComboBox">
+      <Setter Property="Background" Value="#110707" />
+      <Setter Property="BorderBrush" Value="#D90429" />
+      <Setter Property="Foreground" Value="#FFF0F0" />
+    </Style>
+
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Application.Styles>
+</Application>

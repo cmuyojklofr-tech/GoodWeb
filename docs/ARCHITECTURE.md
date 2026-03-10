@@ -2,6 +2,7 @@
 
 ## 1. 分層與目錄
 - `src/App`：WPF Shell、MVVM、主題、拖曳交互、導航。
+- `src/LinuxApp`：Avalonia Linux shell、站點清單管理、狀態標記、系統瀏覽器啟動。
 - `src/Core`：Domain model、狀態機、策略、設定 schema、URL sanitize policy。
 - `src/Platform`：WebView2 host/adapters、profile/environment、process/resource sampling、故障事件接線。
 - `src/Diagnostics`：診斷 view models、event projection、log query。
@@ -28,6 +29,7 @@
 - `scripts/analyze-resource-curves.ps1`：資源曲線分析器（site + environment 聚合，輸出 JSON/Markdown 報告）。
 - `scripts/analyze-recovery-kpi.ps1`：復原 KPI 分析器（MTTR/成功率/抖動率，輸出 JSON/Markdown 報告）。
 - `src/App/ViewModels/MainWindowViewModel.cs`：站點搜尋與 workspace 分組（CollectionView GroupDescriptions）。
+- `src/LinuxApp/MainWindow.axaml(.cs)`：Linux 版主殼，使用 shared settings/state machine，網站透過 `xdg-open` 交給系統瀏覽器。
 
 ## 3. 狀態機
 
@@ -64,6 +66,11 @@
 - 禁止紀錄頁面內容、輸入內容、DOM。
 - 禁止通用高權限注入；如需快捷鍵注入，必須 allowlist 並記錄於 docs。
 - 中鍵自動捲動屬「最小注入」：僅使用者在網頁區明確觸發後執行 `window.scrollBy(...)`，且僅限 `http/https` 站點。
+
+## 5.1 Linux 殼差異
+- Linux 版不直接承載網頁內容，僅維護 GoodWeb 的站點資料、狀態與工作區。
+- `Active` 在 Linux 版代表「已透過系統瀏覽器開啟」；不等價於 Windows 版的內嵌前台分頁實例。
+- `KeepAliveLowMem` / `Suspended` / `Unplugged` 在 Linux 版目前是工作流狀態，不直接控制外部瀏覽器進程。
 
 ## 6. 事件流
 1. UI 命令或拖放 -> `Core.SiteStateMachine.TryTransition`

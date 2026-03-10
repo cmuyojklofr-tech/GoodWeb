@@ -46,3 +46,8 @@
 - 說明：`analyze-recovery-kpi.ps1` 的 MTTR 依賴 operationId 串接 `intent -> committed`；若歷史日誌缺少這些欄位，MTTR 會回報 0。
 - 影響：成功率/MTTR 指標在舊日誌樣本上可能低估或無法代表實際恢復耗時。
 - 緩解：使用 schema v2 之後產生的日誌執行 KPI 分析，或先做欄位完整性過濾再比較趨勢。
+
+## LIM-010 Linux 版目前為系統瀏覽器外掛式工作流
+- 說明：Linux 版不內嵌網頁引擎；目前用來管理站點清單、生命週期狀態與工作區，實際開站透過 `xdg-open` 交給系統預設瀏覽器。
+- 影響：Linux 版沒有 Windows WPF/WebView2 版的內嵌分頁、Suspend/Resume 真實程序控制、Process/Resource 診斷。
+- 緩解：先共享 Core 狀態機與設定格式，後續若導入 Linux 可用的內嵌 webview shell，再把 UI 與診斷能力補齊。
