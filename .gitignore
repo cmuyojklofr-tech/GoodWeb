@@ -1,0 +1,25 @@
+﻿# Build outputs
+**/bin/
+**/obj/
+**/.nuget/
+publish/
+
+# IDE
+.vs/
+*.user
+*.suo
+
+# Local diagnostics/debug artifacts
+logs/
+*.log
+
+# Local-only app settings / secrets
+settings.local.json
+secrets.json
+
+# Local diagnostics and working material
+artifacts/
+ChromeBookExport/
+臨時東西/
+AGENTS..md
+docsPROGRESS.md

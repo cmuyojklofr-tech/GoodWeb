@@ -1,0 +1,397 @@
+GoodWeb「Application Orchestrator 集中度過高」問題陳述與技術架構優化方案（技術文檔）
+
+文件版本：v1.0
+文件日期：2026-02-12（Asia/Taipei）
+證據基礎：以使用者提供之《GoodWeb 專案整體架構深度分析報告》（2026-02-10）所述「可觀測事實」為主；本文不假設額外程式碼細節。
+
+0. 摘要
+
+GoodWeb 目前呈現「多專案分層（Core/Platform/Diagnostics/App）+ 單一 UI Orchestrator（MainWindow.xaml.cs）高度集中」的結構。外觀上依賴方向保持單向，但實際運作面（lifecycle orchestration、WebView2 管理、復原、診斷、匯入匯出、favicon、UI 互動）集中於單檔 code-behind，形成高耦合、高並發表面、低內聚的維護風險集散點。
+
+本文件提出：
+
+問題的可驗證定義（非以行數而以耦合面、責任密度、並發表面判定）。
+
+Rich Client 中 Application Service Pattern 的演化路徑與在本案落點。
+
+「狀態機與副作用分離」的形式模型（Pure State vs Effectful Transition），作為拆分 Orchestrator 的理論底座。
+
+Browser Embedding Architecture（WebView2/Chromium 多程序模型）與隔離策略設計（Environment/Profile/UserDataFolder/Process Group）。
+
+Telemetry-first Desktop Application 的觀測哲學與具體落盤/關聯策略（logs/metrics/traces）。
+
+WebView2 生命周期語義與 failure matrix 的補齊：ProcessFailedKind/Reason/ExitCode/FrameInfos 的分類、競態處理與資料一致性要求，以及長跑（soak）驗證要點。
+
+1. 名詞、層級與責任邊界（定義）
+1.1 層級（以現況報告為準）
+
+App：WPF View + code-behind orchestration（MainWindow.xaml.cs 為中心）。
+
+Diagnostics：UI 綁定用可觀測模型（DiagnosticsStore / SiteDiagnosticsItem）。
+
+Platform：WebView2 lifecycle、process 採樣、診斷日誌（JsonlDiagnosticLogger）。
+
+Core：Domain（state machine、DTO）、policy（UrlSanitizer）、settings（序列化）。
+
+1.2 Orchestrator（術語定義）
+
+Application Orchestrator：位於 UI 與 Domain/Platform 之間，負責跨模組流程編排、跨資源一致性、錯誤復原、與觀測輸出一致化的協調者（Coordinator）。
+
+關鍵差異：Orchestrator 本質可以存在；風險來自「Orchestrator + UI 行為 + Infrastructure 細節」混雜為同一個類別/檔案，導致耦合面爆炸與可測性下降。
+
+1.3 WebView2 Process Group / Environment（術語定義）
+
+CoreWebView2Environment：代表一組共享同一「Browser process / User data folder /（部分）renderer processes」的 WebView2 控制項集合。
+
+BrowserProcessExited / ProcessFailed：WebView2 runtime 程序退出或失敗的主要事件入口，用於同步資源生命週期與復原策略。
+
+2. 問題陳述（Problem Statement）
+2.1 問題不是「行數多」，而是「可維護性風險密度」高
+
+以使用者報告所列 MainWindow.xaml.cs 的職責集合與依賴面可直接推得以下風險構型：
+
+跨層耦合面過寬：單檔同時觸及 App/Core/Platform/Diagnostics/WebView2/WPF/Win32/IO/Network/Crypto/Regex/Json。
+
+低內聚（Low cohesion）：同一檔案內包含多個不同生命周期與錯誤模型的子系統（tabs、state transition、webview lifecycle、process failure recovery、telemetry、favicon、import/export、auto-scroll、UI overlays）。
+
+並發表面（Concurrency surface）過大：UI handlers、DispatcherTimer、WebView2 callbacks、async continuations 交錯作用於共享狀態（site VM、webview handle、diagnostics store、settings）。
+
+隱式狀態機堆疊：Core 層存在顯式 state machine；App 層以 retry/recreate/recovery 又形成第二套隱式狀態機，增加正確性證明難度。
+
+結論：此為「高風險的高」，屬於維護風險集中點，而非單純 LOC 偏大。
+
+2.2 風險分類（可審計）
+
+R1：變更擴散風險（Change amplification）：新增任一功能高機率落到 MainWindow 造成耦合擴張。
+
+R2：競態與 disposed timing 風險：WebView2/WPF 的事件交錯使缺陷呈現為時序 bug，而非邏輯 bug。
+
+R3：復原一致性風險：ProcessFailed 後 reload/recreate/unplug 流程若與 UI 操作並發，易產生「狀態已更新但實體尚未對齊」的撕裂。
+
+R4：可測性風險：UI code-behind + 平台副作用混雜導致單元測試難以覆蓋，回歸多依賴手動驗證。
+
+R5：觀測可信度風險：若事件 schema/關聯 id 不一致，後續無法用 telemetry 反推真實序列。
+
+R6：隔離策略漂移風險：IsolationMode / environment pool 若缺少形式化不變量（invariants），後續容易出現「共享資料夾競態」或「多環境物件互用不相容」等故障類型。
+
+3. Rich Client 中 Application Service Pattern 的演化與本案落點
+3.1 參考定義（一手/準一手來源）
+
+Service Layer / Application Service（Fowler）：定義應用邊界與對外操作集合，封裝應用協調邏輯（application logic），協調對 domain/infrastructure 的調用。
+
+MVVM（Microsoft）：在 WPF 中以 ViewModel 承擔行為與狀態，降低 View code-behind 的複雜度並提升可測性。
+
+3.2 演化模式（描述性模型）
+
+Rich Client（WPF）常見演化路徑如下：
+
+Stage A：Code-behind Centric（早期快速迭代）：事件處理、流程編排、副作用直連。
+
+Stage B：MVVM 化（ViewModel/Command）：將互動行為與狀態移出 View。
+
+Stage C：Application Service Layer（用例/工作流服務化）：將跨模組流程收斂於 Application Services，ViewModel 僅負責狀態投影與命令發送。
+
+Stage D：Effect Handlers / Infrastructure Adapters：副作用（IO/WebView2/Timer）以介面化 adapter 注入，支援測試替身與可觀測性統一。
+
+本案定位：GoodWeb 已有 Core（純 domain）與 Platform（副作用封裝）雛形，但 App 仍停留在 Stage A/B 之間，Orchestrator 集中在 code-behind；因此目標是推進至 Stage C/D：以 Application Services 收斂 Orchestrator，並以 effect 分派模型保證一致性。
+
+4. 狀態機與副作用分離：Pure State vs Effectful Transition（形式模型）
+4.1 定義（形式化）
+
+令：
+
+S：站點狀態空間（含 SiteLifecycleState、IsSuspended、MemoryTarget、PID、timestamps、LastError 等）。
+
+C：命令集合（AddSite、CloseSite、TransitionSite、Navigate、Import、Export、ApplyCombatMode…）。
+
+E：副作用集合（CreateWebView、DisposeWebView、ApplyLifecycle、TrySuspend、Resume、Reload、WriteLog、PersistSettings、SampleProcess…）。
+
+R：純轉移函數（Reducer）
+
+𝑅
+:
+(
+𝑆
+,
+𝐶
+)
+→
+(
+𝑆
+′
+,
+𝑃
+(
+𝐸
+)
+)
+R:(S,C)→(S
+′
+,P(E))
+
+其中 
+𝑃
+(
+𝐸
+)
+P(E) 為副作用集合（可為序列/批次）。
+
+4.2 不變量（Invariants）
+
+I1：Domain 合法性：任何 
+𝑆
+→
+𝑆
+′
+S→S
+′
+ 必須滿足 Core state machine 的 ValidateTransition。
+
+I2：副作用單向性：E 不得直接修改 UI-bound state；E 僅能產生觀測事件或回傳結果，由 Orchestrator（或 application service）提交為新的命令/事件。
+
+I3：一致性提交：任何涉及 WebView2 實體生命週期的 E，必須與狀態提交（S'）具備可重放/可去重的 correlation key（例如 siteId + generation）。
+
+I4：錯誤語義化：E 的失敗不得以裸 exception 直接穿透 UI；必須映射為可序列化的 Failure（含 kind/reason/exitcode/phase）。
+
+4.3 推論（工程含義）
+
+只要 Reducer 保持純函數，並在記錄完整 command/effect/telemetry 的前提下，即可對複雜事件交錯問題進行「序列化重放」（replay）與「因果鏈定位」，這是 Telemetry-first 架構可成立的必要條件。
+
+5. Browser Embedding Architecture 與隔離策略設計（WebView2/Chromium）
+5.1 Chromium 多程序基本模型（抽象層）
+
+Chromium 採多程序架構，將 browser/renderer/gpu/utility 等職責分離，以提升穩定性與隔離性。
+
+5.2 WebView2 對應（可依據官方文件的事實部分）
+
+WebView2 概念上延續 Chromium/Edge 的程序模型，並提供 process model、process-related events（ProcessFailed、BrowserProcessExited）供宿主 app 做復原與同步。
+
+同一 CoreWebView2Environment 下建立的 WebView2 控制項共享相同 browser process 與相關資源語義；Environment 物件應在同一 environment 範圍內使用，跨 environment 混用不保證相容。
+
+若多個 app process 共享相同 user data folder，可能共享同一 browser process；此時需要協調 user data folder 的使用以避免競態與不必要等待。
+
+5.3 隔離軸（Isolation Axes）
+
+隔離策略必須明確化以下軸向，否則後續維護將出現「策略漂移」：
+
+A1：身分/登入隔離（Profile-level）：是否允許站點之間共享 cookies/storage。
+
+A2：故障域隔離（Failure domain）：某站點 renderer crash 是否影響其它站點。
+
+A3：資源隔離（Resource budgeting）：單站點可用 CPU/Memory 上限與回收策略。
+
+A4：觀測隔離（Telemetry boundaries）：事件歸因（Attribution）要能回指到 site/workspace/environment/profile。
+
+A5：資料夾/磁碟隔離（UserDataFolder）：與回收、清理、版本升級行為綁定。
+
+5.4 與 GoodWeb 現況的關係
+
+你現有的 IsolationMode（SharedProfile / IsolatedPerSite）與 WebViewEnvironmentPool（shared key vs siteId）已經在做 A1/A2 的基礎切分；但需要把「不變量 + failure domain + user data folder 協調」提升為正式的架構契約，避免未來功能加入時破壞隔離假設。
+
+6. Telemetry-first Desktop Application：設計哲學與落點
+6.1 觀測三支柱（logs/metrics/traces）
+
+.NET 的 OpenTelemetry 可觀測性文檔明確將 logs、metrics、distributed tracing 作為可觀測性的核心支柱；並強調語義約定（semantic conventions）與 exporter/後端分析的協作。
+
+6.2 Telemetry-first 的必要條件（非口號化）
+
+T1：事件為一等公民：每個可影響狀態一致性的工作流節點（create/apply/suspend/recreate/reload/persist）必須產生結構化事件。
+
+T2：關聯識別（Correlation）：至少需要 siteId、workspaceId、environmentKey、webviewInstanceId（或 generation）、operationId（單次用例）五元關聯。
+
+T3：可序列化失敗語義：WebView2 的 ProcessFailedKind/Reason/ExitCode/ProcessDescription/FrameInfos 必須落盤，否則無法在現場回推根因。
+
+T4：不混雜抽象層：UI toast/popup 是呈現層；診斷事件是觀測層；兩者不得互為真相來源。真相來源必須是結構化事件流（例如 JSONL + 可選 metrics/traces）。
+
+6.3 GoodWeb 的直接延伸
+
+你已經存在 JsonlDiagnosticLogger（JSONL 一行一事件）與 DiagnosticsStore；這非常接近 Telemetry-first 所需的骨架。下一步不是「加更多 log」，而是把 workflow 的狀態提交與 effect 執行都納入一致的事件 schema 與 correlation 規則。
+
+7. WebView2 生命周期語義與 Chromium 程序模型的對應
+7.1 ProcessFailed / BrowserProcessExited 的語義位置
+
+ProcessFailed：當 WebView2 Runtime 中任一相關程序失敗或 renderer 無回應時觸發，用於診斷與復原。
+
+BrowserProcessExited（environment 級別）：主 browser process 因任何原因退出時觸發，用於同步 environment 資源生命週期（包含 user data folder 管理）。
+
+7.2 Suspend 與 MemoryUsageTargetLevel（不得混用）
+
+官方 API 明確指出：應選擇「TrySuspendAsync/Resume」或「MemoryUsageTargetLevel Low/Normal」其中一組策略；不建議混用，且 suspended 時設定 MemoryUsageTargetLevel 會被忽略。
+
+這一點直接影響 GoodWeb 的 lifecycle mapping：若同時使用 Suspended 與 KeepAliveLowMem（MemoryUsageTargetLevel.Low）必須有形式化規則，否則將出現「狀態已切換但平台 API 無效」的觀測撕裂。
+
+7.3 效能與版本因素
+
+WebView2 官方亦強調效能最佳化與 Runtime 版本確認（避免落後版本造成行為差異）。
+
+8. WebView2 Failure Matrix（補齊）與復原語義
+
+本節以官方 ProcessFailedKind 為主分類（主路徑、一手來源），並補充 process-related events 對 GPU/Utility 失敗行為的描述（同為官方）。
+
+8.1 Failure 事件載荷（必備欄位）
+
+任何一次 failure 事件必須最少包含：
+
+processFailedKind（枚舉）
+
+reason（枚舉，含 Unresponsive/Unexpected 等）
+
+exitCode（注意：RenderProcessUnresponsive 時 exit code 可能固定為 STILL_ACTIVE 259 的語義陷阱）
+
+processDescription（若可得）
+
+affected frames（FrameInfosForFailedProcess；FrameRenderProcessExited 的關鍵）
+
+siteId/workspaceId/environmentKey/webviewInstanceId/operationId（關聯）
+
+8.2 Failure kind 分類與復原語義（規範化敘述）
+K1：BrowserProcessExited
+
+官方語義：browser process 非預期結束；WebView 會進入 Closed；應用必須重建新的 WebView 才能復原。
+
+架構含義：這是「故障域 ≥ environment」的事件；所有共享該 environment 的站點可能同時受影響。
+
+一致性要求：必須將該 environment 下所有站點標記為「實體失效」，並以 generation 更新防止舊回調寫回新狀態。
+
+K2：RenderProcessExited（主 frame renderer）
+
+官方語義：主 frame renderer 非預期結束；新的 renderer 會自動建立並導向 error page；可用 Reload 嘗試恢復。
+
+架構含義：這通常是「站點級」或「少數站點級」故障域，但若共用 renderer 或觸發連鎖（GPU/Utility）則可能擴大；因此復原策略必須同時看 reason 與近期 failure 序列。
+
+K3：FrameRenderProcessExited（子 frame renderer）
+
+官方語義：僅子 frame 受影響，top-level document 不受影響；受影響 frame 內容會被 error page 取代；可透過 FrameInfosForFailedProcess 取得受影響 frame 資訊並由主 frame 協助復原。
+
+架構含義：此類 failure 若被粗暴地「整站 Unplug + Recreate」可能造成不必要的 session 破壞；適合以「最小化復原」策略處理，但前提是資料結構能定位 frame。
+
+K4：RenderProcessUnresponsive
+
+官方/事件載荷語義：renderer 無回應屬於 failure；exit code 語義與一般退出不同（可能仍為 STILL_ACTIVE 259）。
+
+架構含義：需要明確區分「卡死」與「已退出」；復原可能需要 reload/recreate，且要處理 UI thread 被阻塞的二次風險。
+
+K5：GpuProcessExited
+
+官方語義：GPU process 退出時內容可能閃爍，程序會自動重建；同一 process group 內每個 WebView2 控制項都會收到 ProcessFailed（GpuProcessExited）。
+
+架構含義：此為「廣播型」事件；不可將其誤判為單站點故障。復原更偏向觀測與降級（例如降低動畫/特效）而非立即重建所有 WebView。
+
+K6：UtilityProcessExited
+
+官方語義：Utility process 退出造成部分功能中斷（如音訊服務），必要程序會自動重建；同一 process group 內每個 WebView2 控制項都會收到 ProcessFailed（UtilityProcessExited）。
+
+架構含義：與 GPU 類似，偏向全域事件；需要把「中斷類型」與「使用者可感知影響」納入 diagnostics。
+
+8.3 競態處理（Race Handling）與資料一致性（Consistency）
+
+在 WPF + WebView2 的事件交錯環境中，最核心的不是「捕捉 exception」，而是建立可證明的一致性機制：
+
+C1：Generation-based validity：每個 site 的 WebView 實體建立時分配 generation；任何回調處理前需比對 generation，避免 disposed/重建後舊事件寫回新狀態。
+
+C2：Idempotent commands：TransitionSiteAsync 類用例應具備冪等鍵（siteId + target + generation + reason），避免重入造成「雙重 apply」。
+
+C3：Single-writer rule：對「site state projection（UI/Diagnostics）」建立單一寫入者（Application Service/Actor），UI handlers 只發命令。
+
+C4：Two-phase perception：狀態更新需區分「intent state（已決策）」與「effective state（已在 WebView2 實現）」；並以 telemetry 事件鏈表達，避免 UI 直接把 intent 當 effective。
+
+C5：Environment-level synchronization：BrowserProcessExited 與 user data folder 管理屬於 environment 級別，若存在跨 process/多 instance 共享 user data folder，必須按官方提示協調避免競態與等待。
+
+9. 長期維護下 Orchestrator 的分解策略（分層服務化 vs 模組內聚）
+
+本節提供可並列採用的架構路徑（不強行單一路徑），並明示各自約束與風險。
+
+路徑 A：分層服務化（Application Services + Thin ViewModel）
+
+核心主張：把 MainWindow 中的「用例」抽成 Application Services，ViewModel 僅投影狀態並發送命令；UI code-behind 退化為 view glue。
+
+優點：
+
+用例可測（mock 平台 effect）。
+
+workflow 可觀測（事件集中產生）。
+
+Orchestrator 集中度下降但仍保留協調能力（以 service 形式存在）。
+
+代價/風險：
+
+初期需要建立清晰的用例邊界與 DTO；否則 service 會複製成另一個「神類」。
+
+理論與模式依據：Service Layer / MVVM 分離關注。
+
+路徑 B：模組內聚（Modular Monolith in-process）
+
+核心主張：不追求大量 service class，而是在同一進程內以「高內聚模組」切分子系統（TabModule、LifecycleModule、RecoveryModule、FaviconModule、ImportExportModule、TelemetryModule），模組間以明確介面與事件匯流排溝通。
+
+優點：
+
+重構成本較低；維持單體部署簡單性。
+
+適合 UI-rich 應用（減少跨層 plumbing）。
+
+代價/風險：
+
+若缺少 interface discipline，仍可能退化為單檔耦合，只是分散到多檔。
+
+路徑 C：Actor / Per-site Serial Executor（以一致性為中心）
+
+核心主張：每個 site（或 site+environment）採單序列執行模型，所有命令排隊處理；並以 reducer/effect 模型輸出副作用，解決事件交錯造成的狀態撕裂。
+
+優點：
+
+強一致性；特別適合 lifecycle、recovery、suspend/resume 的競態治理。
+
+代價/風險：
+
+需要嚴格定義 message schema 與 effect handler；對工程紀律要求高。
+
+三條路徑可組合：A（用例邊界）+ C（站點一致性）通常是對 WebView2 長跑最穩健的組合；B 則是成本較低的過渡型方案。
+
+10. 針對 GoodWeb 的「目標技術架構」文本化描述（非步驟化）
+10.1 目標分層（Target layering）
+
+Presentation：WPF Views（XAML）+ minimal code-behind（僅視覺層事件轉發）。
+
+Presentation Model：ViewModels（純 UI 投影、命令發送、不可直接呼叫 Platform）。
+
+Application Layer（新增/強化）：Use-case services（SiteLifecycleAppService、NavigationAppService、ImportExportAppService、FaviconAppService、CombatModeAppService）。
+
+Domain（維持）：Core state machine + settings model + policy。
+
+Platform（維持/收斂）：WebView2 adapters、process sampler、diagnostic logger、timer abstraction。
+
+10.2 必要介面契約（Contract）
+
+IAppClock / ITimerFactory：隔離 DispatcherTimer，使長跑測試可控。
+
+IWebViewHost / IWebViewFactory：封裝 EnsureWebViewAsync、事件掛載/拆卸、controller close。
+
+ILifecycleEffectHandler：唯一允許呼叫 TrySuspendAsync/Resume/MemoryUsageTargetLevel/Reload 的入口（並強制「不混用」策略）。
+
+IRecoveryPolicy：將 failure matrix（K1-K6 + reason）映射為復原決策（Reload/Recreate/Unplug/Degrade/Observe-only）。
+
+ITelemetrySink：統一寫入 JSONL +（可選）OTel logs/metrics/traces。
+
+10.3 資料一致性模型（State projection）
+
+Domain state（S）為真相來源；UI state 為投影。
+
+任一副作用完成後只能以「事件」回推（effect result event），由 reducer 產生新狀態。
+
+DiagnosticsStore 的更新必須以同一事件流驅動，禁止「UI 直接 patch diagnostics」形成第二真相來源。
+
+11. 建議展開段（概念延伸；聚焦擴展知識而非操作清單）
+
+可繼續把本文件再向下展開的方向（皆屬「理論—證據—工程化」可擴充主題）：
+
+Explicit vs Implicit State Machine 的可證明性：
+把現有 TransitionSiteAsync 的 retry/recreate/recovery 形式化為第二狀態機，並研究如何以「單一 reducer + effect handlers」消去隱式狀態機，讓正確性討論從「時序直覺」轉為「不變量證明」。
+
+WebView2 Process Group 與隔離策略的形式契約：
+以 environmentKey/userDataFolder/profileBinding 為核心，建立可機械檢查的不變量（例如「同一 userDataFolder 不允許同時被兩個互斥策略的 environment 使用」），對齊官方對共享資料夾需協調的提醒。
+
+Telemetry-first 的“可重放診斷”能力：
+以 OTel 的語義約定與 .NET logging/metrics/activity 形成「事件—跨度（span）—指標」三層對齊，使任何一次 crash/recovery 可被重放為序列圖（而非僅靠 log 片段猜測）。
+
+Failure matrix 的統計化與長跑驗證方法論：
+把 ProcessFailedKind/Reason 序列視為隨機過程樣本，建立「故障率、復原成功率、MTTR、復原後資源回收曲線」等量化觀測，並連結 WebView2 官方效能建議與版本因子，形成可回歸的工程證據鏈。

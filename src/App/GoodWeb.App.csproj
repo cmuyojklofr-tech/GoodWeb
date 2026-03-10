@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Core\GoodWeb.Core.csproj" />
+    <ProjectReference Include="..\Platform\GoodWeb.Platform.csproj" />
+    <ProjectReference Include="..\Diagnostics\GoodWeb.Diagnostics.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- LIM-005: package references are maintained manually due intermittent dotnet add graph failure in this environment. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3240.44" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\LogoDisplay.png" />
+    <Resource Include="Assets\LogoNocolor.png" />
+    <Resource Include="Assets\LogoNocolorDisplay.png" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- LIM-007: avoid nondeterministic _GetProjectReferenceTargetFrameworkProperties failure under parallel project-reference probing. -->
+    <BuildInParallel>false</BuildInParallel>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <WebView2NeverCopyLoaderDllToOutputDirectory>true</WebView2NeverCopyLoaderDllToOutputDirectory>
+  </PropertyGroup>
+</Project>

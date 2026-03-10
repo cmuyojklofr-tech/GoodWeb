@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Use the real user-level package cache to keep restore deterministic/offline-capable in this environment. -->
+    <RestorePackagesPath>$(UserProfile)\.nuget\packages</RestorePackagesPath>
+    <!-- LIM-005: avoid intermittent static-graph restore failures under current path/toolchain combination. -->
+    <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
+    <!-- LIM-004: WebView2 + current SDK produces MSB3277 (WindowsBase conflict) but runtime is functional. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+</Project>
